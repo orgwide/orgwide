@@ -25,11 +25,12 @@ case "$target" in
   integration) ;;
   release|publish|push|check-release)
     repos+=("$site")
+    tools+=(jq)
     if [[ $target != check-release ]]; then
-      tools+=("$GH" "$MAKE" shasum "$TAR")
+      tools+=("$GH" "$MAKE" shasum sort "$TAR")
     fi
     if [[ $target == check-release || $target == release ]]; then
-      tools+=("$CARGO" "${MANDOC:-mandoc}" grep jq)
+      tools+=("$CARGO" "${MANDOC:-mandoc}" grep)
     fi
     if [[ $target == release ]]; then
       tools+=(openssl)
@@ -66,7 +67,8 @@ if [[ $target == release || $target == publish || $target == push ]]; then
     version=${tags%%$'\n'*}
   fi
   number='(0|[1-9][0-9]*)'
-  if [[ ! $version =~ ^$number\.$number\.$number$ ]]; then
+  version_pattern="^$number\.$number\.$number$"
+  if [[ ! $version =~ $version_pattern ]]; then
     printf 'usage: make %s VERSION=X.Y.Z\n' "$target" >&2
     exit 1
   fi

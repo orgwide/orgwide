@@ -43,8 +43,8 @@ success, it prints the verified version.
 
 Use the tools above and the [native packaging tools] for all six targets.
 Configure Git with your name, email and a signing key that both Git and
-GitHub can verify. Install `shasum`, `openssl`, `curl` and a GitHub CLI
-that returns the run URL from `gh workflow run`. Authenticate Cargo for
+GitHub can verify. Install `shasum`, `sort`, `openssl`, `curl` and a GitHub
+CLI that returns the run URL from `gh workflow run`. Authenticate Cargo for
 crates.io and GitHub CLI for release management and Actions in each peer.
 
 Configure npm trusted publishing for `publish-npm.yml` in [landstrip-node]
@@ -54,6 +54,10 @@ login is required. Each workflow uses its own repository token to read
 its draft. In [landstrip.github.io], enable Pages from Actions and allow
 deployments from release tags.
 
+In each peer, make sure the previous version tag exists locally and its
+commit is an ancestor of `HEAD`. Keep these tags until publication finishes
+so Orgwide can reconstruct the signed notes.
+
 Run `make release VERSION=X.Y.Z` here with a version higher than the current
 one. Orgwide runs native CI, builds all six binaries and the site, packs
 ten npm tarballs and tests the extensions with the host package. It records
@@ -61,10 +65,11 @@ the tarballs' integrity hashes in the three lockfiles before signing.
 All five peers must pass their publication checks in temporary checkouts.
 
 Review four signed-off version commits and five signed tags. The site tag
-points to its existing commit. Each tag lists all five revisions and the
-checksums of that peer's files. Keep each peer's `.git/releases/X.Y.Z/`
-directory until publication finishes. No separate packaging step is needed.
-Orgwide receives no tag or release.
+points to its existing commit. Each tag lists all five revisions, non-merge
+changes by peer since the previous release, the authors and the checksums
+of that peer's files. Keep each peer's `.git/releases/X.Y.Z/` directory until
+publication finishes. No separate packaging step is needed. Orgwide receives
+no tag or release.
 
 ## Push and publish
 

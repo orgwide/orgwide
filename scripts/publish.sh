@@ -49,18 +49,42 @@ check_publishers() {
   done
 }
 
+release_changelog() {
+  local previous=$1 repo dir head base entries
+  local log=(log --no-merges --no-show-signature --no-decorate --no-notes
+             --no-color --encoding=UTF-8)
+  [[ $previous =~ $version_pattern ]] || die 'expected previous version X.Y.Z'
+  printf '\nChanges since %s\n' "$previous"
+  : >"$work/authors"
+  for repo in "${repos[@]}"; do
+    dir=$root/$repo
+    head=$(<"$work/$repo.head")
+    base=$(git -C "$dir" rev-parse --verify "refs/tags/$previous^{commit}") ||
+      die "$repo: missing release tag $previous"
+    git -C "$dir" merge-base --is-ancestor "$base" "$head" ||
+      die "$repo: $previous is not an ancestor of $head"
+    printf '\n**%s**\n\n' "$repo"
+    entries=$(git -C "$dir" "${log[@]}" --format='- %s (%an)' "$base..$head" --)
+    printf '%s\n' "${entries:-- No source changes.}"
+    git -C "$dir" "${log[@]}" --format='- %an' "$base..$head" -- >>"$work/authors"
+  done
+  printf '\nAuthors\n\n'
+  sort -u "$work/authors"
+}
+
 release_notes() {
   local repo
   printf 'Landstrip %s\n\n' "$version"
   for repo in "${repos[@]}"; do
     printf '%s: %s\n' "$repo" "$(<"$work/$repo.oid")"
   done
+  cat "$work/changelog" || return 1
   printf '\n'
   (cd "$work/assets/$1" && shasum -a 256 -- *)
 }
 
 coordinate_release() {
-  local repo dir branch oid object remote verified expected actual
+  local repo dir branch oid object remote verified expected actual previous
   mkdir "$work/assets"
   for repo in "${repos[@]}"; do
     dir=$root/$repo
@@ -94,6 +118,23 @@ coordinate_release() {
     git -C "$work/$repo" remote set-url origin "$(git -C "$dir" remote get-url origin)"
     copy_signing_config "$repo"
   done
+
+  case $version in
+    0.28.1|0.28.2|0.28.3) : >"$work/changelog" ;;
+    *)
+      for repo in "${repos[@]}"; do
+        oid=$(<"$work/$repo.oid")
+        if [[ $repo != "$site" ]]; then
+          oid=$(git -C "$root/$repo" rev-parse --verify "$oid^")
+        fi
+        printf '%s\n' "$oid" >"$work/$repo.head"
+      done
+      oid=$(<"$work/landstrip-node.head")
+      previous=$(git -C "$root/landstrip-node" show "$oid:package.json" | jq -er '.version | strings')
+      release_changelog "$previous" >"$work/changelog"
+      ;;
+  esac
+
   for repo in "${repos[@]}"; do
     expected=$(release_notes "$repo")
     actual=$(git -C "$work/$repo" for-each-ref --format='%(contents:subject)%0a%0a%(contents:body)' "$tag")

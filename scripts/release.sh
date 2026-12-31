@@ -11,6 +11,7 @@ prepare_release() {
     exit 1
   fi
 
+  release_changelog "$current" >"$work/changelog"
   bash "$scripts/version.sh" "$current" "$version"
   (cd landstrip && "$CARGO" metadata --format-version 1 >/dev/null)
   for repo in "${repos[@]}"; do
@@ -49,7 +50,7 @@ finish_release() {
   done
   for repo in "${repos[@]}"; do
     release_notes "$repo" >notes
-    git -C "$repo" tag -s "$version" -F "$work/notes"
+    git -C "$repo" tag -s --cleanup=verbatim "$version" -F "$work/notes"
     git -C "$repo" verify-tag "$tag"
   done
 
