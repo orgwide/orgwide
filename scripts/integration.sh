@@ -19,7 +19,7 @@ GH=${GH:-gh}
 export LC_ALL=C
 tools=()
 if [[ $target == integration || $target == release ]]; then
-  tools+=("$MAKE" bun "$TAR" "${FILE:-file}")
+  tools+=("$NODE" "$MAKE" bun "$TAR" "${FILE:-file}")
 fi
 case "$target" in
   integration) ;;
@@ -29,7 +29,7 @@ case "$target" in
       tools+=("$GH" "$MAKE" shasum "$TAR")
     fi
     if [[ $target == check-release || $target == release ]]; then
-      tools+=("$CARGO" "${MANDOC:-mandoc}" grep)
+      tools+=("$CARGO" "${MANDOC:-mandoc}" grep jq)
     fi
     ;;
   *)
@@ -38,7 +38,7 @@ case "$target" in
     ;;
 esac
 
-for tool in git "$NODE" "$NPM" cmp mktemp "${tools[@]}"; do
+for tool in git "$NPM" cmp mktemp "${tools[@]}"; do
   command -v "$tool" >/dev/null || {
     printf '%s: missing command: %s\n' "$target" "$tool" >&2
     exit 1
@@ -101,8 +101,9 @@ done
 
 cd "$work"
 check_version() {
-  (cd landstrip && "$CARGO" metadata --locked --format-version 1) >metadata.json
-  "$NODE" "$scripts/check-release.mjs" "${extensions[@]}" <metadata.json
+  (cd landstrip && "$CARGO" metadata --locked --format-version 1) \
+    >metadata.json || return 1
+  bash "$scripts/check-release.sh" "${extensions[@]}" <metadata.json
 }
 
 if [[ $target == release ]]; then

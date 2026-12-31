@@ -27,7 +27,8 @@ the executable built for your host, then runs `ci:fmt`, `ci:lint`,
 
 ## Release inputs
 
-Install Git, Bash, Make, the [Rust toolchain], Node.js 24, npm and `mandoc`.
+Install Git, Bash, Make, `jq`, the [Rust toolchain], Node.js 24, npm and
+`mandoc`.
 With all five checkouts clean, run `make check-release` from `orgwide/`.
 
 The target prints each commit ID and reads the Landstrip version from
