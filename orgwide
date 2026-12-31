@@ -10,8 +10,8 @@ fail() {
 }
 
 case ${1-} in
-  init|status|issues|prs|update|pull|push|verify) [[ $# == 1 ]] || fail 'expected one command' ;;
-  *) fail 'usage: orgwide {init|status|issues|prs|update|pull|push|verify}' ;;
+  init|status|issues|prs|automerge|update|pull|push|verify) [[ $# == 1 ]] || fail 'expected one command' ;;
+  *) fail 'usage: orgwide {init|status|issues|prs|automerge|update|pull|push|verify}' ;;
 esac
 
 unset CDPATH GIT_DIR GIT_WORK_TREE GIT_COMMON_DIR GIT_INDEX_FILE GIT_CONFIG
@@ -74,18 +74,20 @@ if [[ $1 == issues || $1 == prs ]]; then
 fi
 
 result=0
+bases=()
 for i in "${!names[@]}"; do
   name=${names[i]}
   url=${urls[i]}
   branch=${branches[i]}
+  ref=refs/heads/$branch
   (
     [[ ! -L $name ]] || fail "$name: refusing a symlink"
     if [[ ! -e $name ]]; then
       case $1 in
         status) printf '%s: missing\n' "$name" ;;
-        update|pull|push|verify) fail "$name: missing checkout" ;;
+        automerge|update|pull|push|verify) fail "$name: missing checkout" ;;
         init)
-          git ls-remote --exit-code --heads -- "$url" "refs/heads/$branch" >/dev/null ||
+          git ls-remote --exit-code --heads -- "$url" "$ref" >/dev/null ||
             fail "$name: cannot find branch $branch"
           git clone --origin origin --branch "$branch" -- "$url" "$name" || exit 1 ;;
       esac
@@ -107,9 +109,9 @@ for i in "${!names[@]}"; do
         printf '%s: ' "$name"
         git --no-optional-locks status --short --branch --ahead-behind \
           --untracked-files=normal --ignore-submodules=none ;;
-      update|pull|push|verify)
-        ref=$(git symbolic-ref --quiet HEAD) || fail "$name: detached HEAD"
-        [[ $ref == "refs/heads/$branch" ]] || fail "$name: expected branch $branch"
+      automerge|update|pull|push|verify)
+        current=$(git symbolic-ref --quiet HEAD) || fail "$name: detached HEAD"
+        [[ $current == "$ref" ]] || fail "$name: expected branch $branch"
         upstream=$(git rev-parse --symbolic-full-name '@{upstream}') ||
           fail "$name: missing upstream"
         [[ $upstream == "refs/remotes/origin/$branch" ]] ||
@@ -117,6 +119,7 @@ for i in "${!names[@]}"; do
         changes=$(git --no-optional-locks status --porcelain \
           --untracked-files=normal --ignore-submodules=none) || exit 1
         [[ -z $changes ]] || fail "$name: local changes"
+        [[ $1 != automerge ]] || exit 0
         if [[ $1 == push || $1 == verify ]]; then
           git remote get-url --push --all origin | {
             IFS= read -r push_url && [[ $push_url == "$url" ]] &&
@@ -145,6 +148,22 @@ for i in "${!names[@]}"; do
           git merge --ff-only --no-squash --no-autostash --no-overwrite-ignore "$upstream"
         fi ;;
     esac
-  ) || result=1
+  ) || {
+    [[ $1 != automerge ]] || exit 1
+    result=1
+  }
+  if [[ $1 == automerge ]]; then
+    head=$(git -C "$name" rev-parse --verify HEAD) || fail "$name: cannot resolve HEAD"
+    remote=$(git -C "$name" ls-remote --exit-code --refs origin "$ref") ||
+      fail "$name: cannot read origin/$branch"
+    [[ $remote == "$head"$'\t'"$ref" ]] || fail "$name: HEAD does not match origin/$branch"
+    bash "$root/scripts/automerge.sh" "$name"
+    bases[i]=$head
+  fi
 done
+if [[ $1 == automerge ]]; then
+  # shellcheck source=scripts/summary.sh
+  source "$root/scripts/summary.sh"
+  exit "$status"
+fi
 exit "$result"

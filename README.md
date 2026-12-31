@@ -24,9 +24,8 @@ From `orgwide/`, run the script directly:
 
 Each clone must have one `origin` URL that matches `peers.config` exactly.
 For pushes and verification, the effective push URL must also match.
-Before pulling or pushing, check out the configured branch and make sure it
-tracks `origin/<branch>`. The working tree must be clean, including untracked
-files.
+For pull, push and automerge, check out the configured branch tracking
+`origin/<branch>`. The working tree must be clean, including untracked files.
 
 Ordinary branch operations continue after a peer fails and return a nonzero
 status. Release operations stop at the first error. Completed updates stay
@@ -54,6 +53,26 @@ in terminals that support hyperlinks. Redirected output is plain text.
 
 An empty result produces no output. If a query fails, Orgwide reports the
 error on standard error, omits the table and exits with a nonzero status.
+
+## Apply Dependabot pull requests locally
+
+Run `make -C orgwide automerge` with Git 2.45 or newer, `jq` and `gh`.
+Each branch must match the current tip on `origin`. Orgwide checks for Git
+operations before listing PRs and before each pick. It stops if one is in
+progress or a new path would overwrite a local file, even if ignored.
+
+Orgwide considers only open, non-draft Dependabot pull requests from the
+same repository targeting the configured branch. It checks each fetched
+head against GitHub and cherry-picks single-commit changes in ascending
+pull request number order within each repository.
+
+- `applied`: Git created a local commit with your sign-off.
+- `conflict`: Orgwide skipped the conflicting change and continued.
+- `empty`: Git skipped a change already present locally.
+
+A changed head or unexpected error stops the run. Earlier commits remain.
+Orgwide does not run CI, push commits or close pull requests. Review and
+test the changes before running `make -C orgwide push`.
 
 ## Configure peers
 
