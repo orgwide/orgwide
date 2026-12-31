@@ -11,7 +11,7 @@ prepare_release() {
     exit 1
   fi
 
-  "$NODE" "$scripts/version.mjs" "$current" "$version"
+  bash "$scripts/version.sh" "$current" "$version"
   (cd landstrip && "$CARGO" metadata --format-version 1 >/dev/null)
   for repo in "${repos[@]}"; do
     copy_signing_config "$repo"
