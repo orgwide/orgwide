@@ -5,13 +5,14 @@ Manage the `orgwide/` checkout separately.
 
 ## Manage checkouts
 
-Install Bash, Git and Make. From the parent directory, start with
-`make -C orgwide init`. Run `make -C orgwide help` to list targets.
+Install Bash, Git and Make. From the parent directory, run
+`make -C orgwide init`. Use `make -C orgwide pull` or `make -C orgwide push`
+for branch updates and `make -C orgwide help` for the target list.
 
-For branch updates, use `make -C orgwide pull` or `make -C orgwide push`.
-You can also run the script directly from `orgwide/`:
+From `orgwide/`, run the script directly:
 
 - `./orgwide init` clones missing repositories beside `orgwide/`.
+
 - `./orgwide status` lists missing checkouts and runs
   `git status --short --branch` in each clone. It works offline.
 - `./orgwide verify` checks the configured branches, origins, upstreams
