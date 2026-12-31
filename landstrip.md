@@ -43,8 +43,8 @@ success, it prints the verified version.
 
 Use the tools above and the [native packaging tools] for all six targets.
 Configure Git with your name, email and a signing key that both Git and
-GitHub can verify. Install `shasum`, `curl` and GitHub CLI with support for
-returning the run URL from `gh workflow run`. Authenticate Cargo for
+GitHub can verify. Install `shasum`, `openssl`, `curl` and a GitHub CLI
+that returns the run URL from `gh workflow run`. Authenticate Cargo for
 crates.io and GitHub CLI for release management and Actions in each peer.
 
 Configure npm trusted publishing for `publish-npm.yml` in [landstrip-node]

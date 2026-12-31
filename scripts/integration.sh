@@ -31,6 +31,9 @@ case "$target" in
     if [[ $target == check-release || $target == release ]]; then
       tools+=("$CARGO" "${MANDOC:-mandoc}" grep jq)
     fi
+    if [[ $target == release ]]; then
+      tools+=(openssl)
+    fi
     ;;
   *)
     printf 'Unknown check: %s\n' "$target" >&2

@@ -29,7 +29,7 @@ package_release() {
   cp landstrip/artifacts/landstrip-"$version"-* assets/landstrip/
   "$NPM" --prefix landstrip-node run pack:local -- ../assets/landstrip "$commit" dist "${platforms[@]}"
   mv landstrip-node/dist/*.tgz assets/landstrip-node/
-  "$NODE" "$scripts/integrity.mjs" "$version" assets/landstrip-node
+  bash "$scripts/integrity.sh" "$version" assets/landstrip-node
   for repo in landstrip-node "${extensions[@]}"; do
     git -C "$repo" diff --check
     git -C "$repo" commit -as -m "Bump the version to $version"
