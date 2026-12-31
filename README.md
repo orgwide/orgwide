@@ -32,6 +32,29 @@ Ordinary branch operations continue after a peer fails and return a nonzero
 status. Release operations stop at the first error. Completed updates stay
 in place. Orgwide rejects symlinked checkouts.
 
+## List open issues and pull requests
+
+Install `jq` and the GitHub CLI (`gh`). Use GitHub.com SSH or HTTPS URLs
+in `peers.config`. No local clones are required.
+
+```sh
+make -C orgwide issues
+make -C orgwide prs
+```
+
+Both tables sort by class, repository and number. References are clickable
+in terminals that support hyperlinks. Redirected output is plain text.
+
+- Issues: the first matching label determines the class: `bug`,
+  `dependencies`, `documentation`, `enhancement`, `question`. Other issues
+  appear as `unclassified`.
+- Pull requests: `draft` comes first, including drafts by Dependabot.
+  Other pull requests from Dependabot appear as `dependabot`, followed by
+  all remaining pull requests as `regular`.
+
+An empty result produces no output. If a query fails, Orgwide reports the
+error on standard error, omits the table and exits with a nonzero status.
+
 ## Configure peers
 
 See [Landstrip repositories](landstrip.md) for the default peers and how

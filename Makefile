@@ -4,13 +4,15 @@
 export MAKE
 
 .DEFAULT_GOAL := help
-.PHONY: help init status update pull push integration check-release release publish
+.PHONY: help init status issues prs update pull push integration check-release release publish
 
 help:
 	@printf '%s\n' \
 		'Run from orgwide/:' \
 		'  make init           Clone missing repositories' \
 		'  make status         Show local changes and missing checkouts' \
+		'  make issues         Summarize issues across peer repositories' \
+		'  make prs            Summarize pull requests across peer repositories' \
 		'  make update         Fast-forward clean checkouts' \
 		'  make pull           Alias for make update' \
 		'  make push           Push configured branches from clean checkouts' \
@@ -23,6 +25,9 @@ help:
 
 init status update pull push:
 	./orgwide $@
+
+issues prs:
+	@./orgwide $@
 
 integration check-release release publish:
 	bash scripts/integration.sh $@

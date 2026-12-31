@@ -10,8 +10,8 @@ fail() {
 }
 
 case ${1-} in
-  init|status|update|pull|push|verify) [[ $# == 1 ]] || fail 'expected one command' ;;
-  *) fail 'usage: orgwide {init|status|update|pull|push|verify}' ;;
+  init|status|issues|prs|update|pull|push|verify) [[ $# == 1 ]] || fail 'expected one command' ;;
+  *) fail 'usage: orgwide {init|status|issues|prs|update|pull|push|verify}' ;;
 esac
 
 unset CDPATH GIT_DIR GIT_WORK_TREE GIT_COMMON_DIR GIT_INDEX_FILE GIT_CONFIG
@@ -66,6 +66,12 @@ done < <(git config --file "$root/peers.config" --no-includes --null --list && p
 for i in "${!names[@]}"; do
   [[ -n ${urls[i]-} && -n ${branches[i]-} ]] || fail "${names[i]}: need both url and branch"
 done
+
+if [[ $1 == issues || $1 == prs ]]; then
+  # shellcheck source=scripts/summary.sh
+  source "$root/scripts/summary.sh"
+  exit 0
+fi
 
 result=0
 for i in "${!names[@]}"; do
