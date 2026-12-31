@@ -153,12 +153,8 @@ for i in "${!names[@]}"; do
     result=1
   }
   if [[ $1 == automerge ]]; then
-    head=$(git -C "$name" rev-parse --verify HEAD) || fail "$name: cannot resolve HEAD"
-    remote=$(git -C "$name" ls-remote --exit-code --refs origin "$ref") ||
-      fail "$name: cannot read origin/$branch"
-    [[ $remote == "$head"$'\t'"$ref" ]] || fail "$name: HEAD does not match origin/$branch"
+    bases[i]=$(git -C "$name" rev-parse --verify HEAD) || fail "$name: cannot resolve HEAD"
     bash "$root/scripts/automerge.sh" "$name"
-    bases[i]=$head
   fi
 done
 if [[ $1 == automerge ]]; then

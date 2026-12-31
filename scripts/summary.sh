@@ -12,7 +12,7 @@ else
   endpoint=pulls
   path=pull
   query='map({number,title,draft,author:.user.login,source:.head.repo.full_name,
-              head:.head.sha,base:.base.ref,tip:.base.sha}) | @json'
+              head:.head.sha,base:.base.ref}) | @json'
 fi
 
 work=$(cd -P -- "${TMPDIR:-/tmp}" && mktemp -d "$PWD/orgwide.XXXXXXXX")
@@ -34,16 +34,15 @@ while read -r i repo name; do
   if ! "${GH:-gh}" api --hostname github.com --paginate \
       "repos/$repo/$endpoint?state=open&per_page=100" --jq "$query" </dev/null |
     jq -esc --arg repo "$repo" --arg name "$name" --argjson peer "$i" \
-      --arg branch "${branches[i]}" --arg base "${bases[i]-}" '
+      --arg branch "${branches[i]}" --arg command "$1" '
       if length == 0 or any(.[]; type != "array") then error("expected pages") else . end
       | add | map(
           if (.number | type != "number" or . < 1 or . > 9007199254740991 or . != floor)
           then error("invalid number") else . end
-          | if $base != "" then
+          | if $command == "automerge" then
               select(.draft == false and .author == "dependabot[bot]" and
                      ((.source // "") | ascii_downcase) == $repo and .base == $branch)
-              | if .tip != $base then error("#\(.number): base branch changed")
-                elif (.head | test("^[0-9a-f]{40}([0-9a-f]{24})?$") | not)
+              | if (.head | test("^[0-9a-f]{40}([0-9a-f]{24})?$") | not)
                 then error("#\(.number): invalid head") else . end
             else . end
           | .title |= gsub("[\\p{Cc}\\p{Zl}\\p{Zp}]"; " ")
@@ -77,6 +76,15 @@ if [[ $1 == automerge ]]; then
   column=RESULT
   heads=("${bases[@]}")
   mv "$work/rows" "$work/picks"
+  # A PR's base SHA can be stale, so check live Git tips before any picks.
+  for i in "${!names[@]}"; do
+    name=${names[i]}
+    branch=${branches[i]}
+    ref=refs/heads/$branch
+    remote=$(git -C "$name" ls-remote --exit-code --refs origin "$ref") ||
+      fail "$name: cannot read origin/$branch"
+    [[ $remote == "${bases[i]}"$'\t'"$ref" ]] || fail "$name: HEAD does not match origin/$branch"
+  done
   while IFS=$'\t' read -r i sha repo number ref kind title; do
     if ! pick=$(bash "$root/scripts/automerge.sh" "${names[i]}" "${branches[i]}" \
         "${bases[i]}" "${heads[i]}" "$number" "$sha" "$work" </dev/null); then
