@@ -34,7 +34,7 @@ package_release() {
     git -C "$repo" diff --check
     git -C "$repo" commit -as -m "Bump the version to $version"
   done
-  "$TAR" -czf "assets/$site/site-$version.tar.gz" -C "$site/dist" .
+  "$TAR" --format=ustar -czf "assets/$site/site-$version.tar.gz" -C "$site/dist" .
 }
 
 finish_release() {
