@@ -7,6 +7,7 @@ mod config;
 mod git;
 mod github;
 mod host;
+mod publish;
 
 #[cfg(windows)]
 extern crate openssl_sys;
@@ -19,7 +20,7 @@ use std::{env, process::ExitCode};
 fn run() -> Result<ExitCode> {
     let (cli, command) = cli::parse();
     env::set_current_dir(&cli.directory).with_context(|| cli.directory.display().to_string())?;
-    let peers = config::load(&cli.config)?;
+    let config::Workspace { peers, publish } = config::load(&cli.config)?;
     match command {
         Command::Issues(_) | Command::Prs(_) => {
             let query = if matches!(command, Command::Issues(_)) {
@@ -30,6 +31,7 @@ fn run() -> Result<ExitCode> {
             github::print(query, &github::query(&peers, query, cli.gh_auth)?)
         }
         Command::Automerge(_) => automerge::run(&peers, cli.gh_auth),
+        Command::Publish(args) => publish::run(&peers, &publish, &args.version),
         _ => {
             let mut status = ExitCode::SUCCESS;
             for peer in &peers {

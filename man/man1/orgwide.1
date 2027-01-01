@@ -9,12 +9,13 @@ orgwide \- manage a group of Git repositories
 .RB [ \-\-config " \fIfile\fR]"
 .RB [ \-\-gh\-auth ]
 .I command
+.RI [ version ]
 .br
 .B orgwide
 .RB { \-\-help " | " \-\-version }
 .SH DESCRIPTION
 .B orgwide
-reads a Git configuration file listing checkouts (peers) in one directory.
+reads a KDL v2 file listing checkouts (peers) in one directory.
 It does not search parent directories or the installation directory.
 .SH OPTIONS
 .TP
@@ -27,7 +28,7 @@ before resolving configuration and checkout paths.
 Read
 .I file
 instead of
-.IR peers.config .
+.IR orgwide.kdl .
 .TP
 .B \-\-gh\-auth
 Use
@@ -66,6 +67,21 @@ Refuse a prepared release in
 .I .git/releases/X.Y.Z
 if its tag is missing from the remote or differs from the local tag.
 .TP
+.BI "publish " X.Y.Z
+Verify each listed peer's signed tag, matching remote tag and inclusion
+in the configured branch on origin.
+The local branch must be at the tagged commit.
+Run
+.B make \-f Makefile publish\-check
+in every listed checkout before running
+.B make \-f Makefile publish
+in the same order.
+Pass
+.BI VERSION= X.Y.Z
+to both targets.
+Recheck the tag and checkout before each publication.
+Stop on the first failure without rolling back earlier publications.
+.TP
 .B issues
 List open GitHub issues by label, repository and number.
 The first matching label wins: bug, dependencies, documentation,
@@ -84,21 +100,31 @@ Check the fetched head before each pick and add a sign-off to each commit.
 Report applied, conflicting and empty changes.
 Do not push commits or close pull requests.
 .SH CONFIGURATION
-Use a regular file in Git configuration syntax.
+Use a regular KDL v2 file.
 Specify one URL or absolute path and one branch per peer:
 .PP
 .in +4n
 .EX
-[peer "orgwide"]
-    url = https://github.com/orgwide/orgwide.git
-    branch = main
+peer "orgwide" {
+    url "https://github.com/orgwide/orgwide.git"
+    branch "main"
+}
 .EE
 .in
 .PP
 Names start with an ASCII letter or digit and contain only ASCII letters,
 digits, periods, underscores and hyphens.
 Use distinct names even on case-insensitive file systems.
-Includes and unknown keys are not supported.
+Unknown nodes, duplicate declarations and properties are not supported.
+An optional
+.B release
+block lists one or more
+.BI "publish " "peer"
+nodes in execution order.
+Each name must match a declared peer exactly and appear at most once.
+Only the
+.B publish
+command runs the Makefile targets.
 Use only trusted configuration files and repositories.
 .PP
 Existing checkouts must be independent clones with one matching origin URL.
@@ -123,10 +149,10 @@ Automerge stops on unexpected errors.
 Completed changes remain in place.
 .SH EXAMPLES
 .EX
-orgwide \-C ~/work \-\-config project/peers.config status
+orgwide \-C ~/work \-\-config project/orgwide.kdl status
 orgwide \-\-gh\-auth prs
 .EE
 .SH SEE ALSO
 .BR git (1),
-.BR git-config (1),
+.BR make (1),
 .BR git-status (1)

@@ -11,7 +11,11 @@ use std::{
 };
 
 pub fn git(dir: &str) -> process::Command {
-    let mut cmd = process::Command::new("git");
+    command("git", dir)
+}
+
+pub fn command(program: &str, dir: &str) -> process::Command {
+    let mut cmd = process::Command::new(program);
     cmd.current_dir(dir).env("LC_ALL", "C");
     for name in [
         "GIT_DIR",
@@ -40,6 +44,13 @@ fn plain_directory(path: &Path) -> Result<bool> {
         Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(false),
         Err(e) => Err(e.into()),
     }
+}
+
+pub fn release_version(version: &str) -> bool {
+    version.split('.').count() == 3
+        && version
+            .split('.')
+            .all(|s| !s.is_empty() && s.bytes().all(|b| b.is_ascii_digit()))
 }
 
 impl Peer {
@@ -137,6 +148,14 @@ impl Peer {
         self.clean()
     }
 
+    pub fn verify_push_url(&self) -> Result<()> {
+        ensure!(
+            self.read(&["remote", "get-url", "--push", "--all", "origin"])? == self.url,
+            "expected exactly one matching origin push URL"
+        );
+        Ok(())
+    }
+
     fn guard_releases(&self) -> Result<()> {
         let dir = Path::new(&self.name).join(".git/releases");
         if !plain_directory(&dir)? {
@@ -147,12 +166,7 @@ impl Peer {
             let Some(version) = entry.file_name().to_str().map(str::to_owned) else {
                 continue;
             };
-            if version.split('.').count() != 3
-                || !version
-                    .split('.')
-                    .all(|s| !s.is_empty() && s.bytes().all(|b| b.is_ascii_digit()))
-                || !plain_directory(&entry.path())?
-            {
+            if !release_version(&version) || !plain_directory(&entry.path())? {
                 continue;
             }
             let tag = format!("refs/tags/{version}");
@@ -226,10 +240,7 @@ impl Peer {
             }
             Command::Verify(_) | Command::Push(_) => {
                 self.clean()?;
-                ensure!(
-                    self.read(&["remote", "get-url", "--push", "--all", "origin"])? == *url,
-                    "expected exactly one matching origin push URL"
-                );
+                self.verify_push_url()?;
                 if matches!(command, Command::Push(_)) {
                     self.guard_releases()?;
                     println!("{name}: pushing {branch}");

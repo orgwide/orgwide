@@ -10,8 +10,8 @@ pub struct Cli {
     /// directory containing peer checkouts (default: current directory)
     #[argh(option, short = 'C', default = "PathBuf::from(\".\")")]
     pub directory: PathBuf,
-    /// peer file relative to the checkout directory (default: peers.config)
-    #[argh(option, default = "PathBuf::from(\"peers.config\")")]
+    /// workspace file relative to the checkout directory (default: orgwide.kdl)
+    #[argh(option, default = "PathBuf::from(\"orgwide.kdl\")")]
     pub config: PathBuf,
     /// use gh auth token for GitHub requests
     #[argh(switch)]
@@ -31,6 +31,7 @@ pub enum Command {
     Verify(Verify),
     Pull(Pull),
     Push(Push),
+    Publish(Publish),
     Issues(Issues),
     Prs(Prs),
     Automerge(Automerge),
@@ -60,6 +61,15 @@ pub struct Pull {}
 #[derive(FromArgs)]
 #[argh(subcommand, name = "push")]
 pub struct Push {}
+
+/// Publish a signed release in the configured order.
+#[derive(FromArgs)]
+#[argh(subcommand, name = "publish")]
+pub struct Publish {
+    /// release tag (X.Y.Z)
+    #[argh(positional)]
+    pub version: String,
+}
 
 /// List open GitHub issues.
 #[derive(FromArgs)]

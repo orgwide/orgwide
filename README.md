@@ -23,13 +23,14 @@ See [Build and package Orgwide](docs/build.md) to build from source.
 
 ## Get started
 
-Create `peers.config` in the directory where you want the checkouts.
-Add one section per repository. The section name is the checkout directory:
+Create `orgwide.kdl` in the directory where you want the checkouts. Add
+one KDL v2 node per repository. The peer name is its checkout directory:
 
-```ini
-[peer "orgwide"]
-    url = https://github.com/orgwide/orgwide.git
-    branch = main
+```kdl
+peer "orgwide" {
+    url "https://github.com/orgwide/orgwide.git"
+    branch "main"
+}
 ```
 
 Run these commands in the same directory:
@@ -55,8 +56,34 @@ If a project tracks its own peer list, specify the file relative to the
 workspace:
 
 ```sh
-orgwide -C ~/work --config project/peers.config status
+orgwide -C ~/work --config project/orgwide.kdl status
 ```
+
+To migrate from `peers.config`, replace each `[peer "name"]` section with a
+`peer "name" { ... }` block as above. Remove the equals signs and quote the
+URL and branch. Orgwide reads only KDL, including with `--config`.
+
+## Publish a signed release
+
+If your peers provide `publish-check` and `publish` Makefile targets, add a
+`release` block to the workspace file. List only the peers to publish, in
+dependency order. For example, with peers named `library` and `app`:
+
+```kdl
+release {
+    publish "library"
+    publish "app"
+}
+```
+
+Run `orgwide publish 1.2.3` after pushing the signed tag and branch for each
+listed peer. Each checkout must be clean at the tagged commit. Orgwide
+checks the signatures and remote refs, runs `make publish-check VERSION=1.2.3`
+in both checkouts, then runs `make publish VERSION=1.2.3` in the same order.
+Each project owns its checks, artifacts and publication credentials.
+
+Only `publish` runs these targets. A failure stops the sequence without
+rolling back completed publications. The command never pushes Git refs.
 
 ## GitHub
 
