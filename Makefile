@@ -5,9 +5,11 @@ CARGO ?= cargo
 MANDOC ?= mandoc
 SHELLCHECK ?= shellcheck
 PREFIX ?= /usr/local
-export CARGO MAKE
+PLATFORMS ?=
+VERSION ?=
+export CARGO MAKE PLATFORMS VERSION
 
-.PHONY: help all check clippy test ci format install uninstall clean
+.PHONY: help all check clippy test ci format install uninstall package release clean
 
 help: ## Show this help
 	@awk -F ':[^#]*## ?' '/^[a-z]+:[^#]*##/ { printf "  make %-12s %s\n", $$1, $$2 }' Makefile
@@ -15,12 +17,13 @@ help: ## Show this help
 all: ## Build Orgwide
 	$(CARGO) build --locked
 
-check: ## Check formatting, scripts and documentation
+check: ## Check formatting, packaging scripts and documentation
 	$(CARGO) fmt --all --check
+	$(SHELLCHECK) -x scripts/*.sh scripts/host/linux/*.sh
 	cd examples/landstrip/scripts && $(SHELLCHECK) -x integration.sh check-release.sh version.sh integrity.sh
 	$(MANDOC) -T lint man/man1/orgwide.1
 	@awk 'length > 80 { print FILENAME ":" FNR ": over 80 columns"; bad = 1 } \
-		END { exit bad }' README.md examples/landstrip/README.md
+		END { exit bad }' README.md docs/build.md examples/landstrip/README.md
 
 clippy: ## Lint all Rust targets
 	$(CARGO) clippy --locked --all-targets -- -D warnings
@@ -44,5 +47,12 @@ install: ## Install the executable and manual under PREFIX
 uninstall: ## Remove the installed executable and manual
 	rm -f "$(DESTDIR)$(PREFIX)/bin/orgwide" "$(DESTDIR)$(PREFIX)/share/man/man1/orgwide.1"
 
-clean: ## Remove build outputs
+package: ## Package native binaries from HEAD for PLATFORMS
+	bash scripts/package.sh
+
+release: ## Validate and sign VERSION=X.Y.Z locally
+	bash scripts/release.sh
+
+clean: ## Remove build outputs and artifacts
 	$(CARGO) clean
+	rm -rf artifacts

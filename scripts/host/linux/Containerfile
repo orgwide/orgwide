@@ -1,0 +1,28 @@
+# SPDX-License-Identifier: Apache-2.0 OR MIT
+# Copyright (c) 2027 Orgwide Contributors
+
+FROM docker.io/library/rust:1.95.0-slim-bookworm
+
+ARG CPU
+RUN set -eu; \
+    case "$CPU" in \
+      x86_64) deb=amd64; gcc=gcc-x86-64-linux-gnu ;; \
+      aarch64) deb=arm64; gcc=gcc-aarch64-linux-gnu ;; \
+      *) exit 1 ;; \
+    esac; \
+    set -- binutils ca-certificates curl gcc libc6-dev mold pkg-config \
+      squashfs-tools "libcurl4-openssl-dev:$deb" "libssl-dev:$deb"; \
+    if [ "$deb" != "$(dpkg --print-architecture)" ]; then \
+      dpkg --add-architecture "$deb"; \
+      set -- "$@" "$gcc" "libc6-dev:$deb" qemu-user; \
+      rustup target add "$CPU-unknown-linux-gnu"; \
+    fi; \
+    apt-get update; \
+    apt-get install -y --no-install-recommends "$@"; \
+    if [ "$deb" != "$(dpkg --print-architecture)" ]; then \
+      ln -s /usr/bin/mold "/usr/$CPU-linux-gnu/bin/ld.mold"; \
+    fi; \
+    rm -rf /var/lib/apt/lists/*
+
+ENV CPU=$CPU HOME=/tmp CARGO_HOME=/tmp/cargo RUSTUP_TOOLCHAIN=1.95.0
+WORKDIR /src
