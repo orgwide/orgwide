@@ -1,0 +1,96 @@
+.\" SPDX-License-Identifier: Apache-2.0 OR MIT
+.\" Copyright (c) 2027 Orgwide Contributors
+.TH ORGWIDE 1 "2027-01-01" "Orgwide" "User Commands"
+.SH NAME
+orgwide \- manage a group of Git repositories
+.SH SYNOPSIS
+.B orgwide
+.RB [ \-C " \fIdirectory\fR]"
+.RB [ \-\-config " \fIfile\fR]"
+.I command
+.br
+.B orgwide
+.RB { \-\-help " | " \-\-version }
+.SH DESCRIPTION
+.B orgwide
+reads a Git configuration file listing checkouts (peers) in one directory.
+It does not search parent directories or the installation directory.
+.SH OPTIONS
+.TP
+.BI "\-C, \-\-directory " directory
+Change to
+.I directory
+before resolving configuration and checkout paths.
+.TP
+.BI "\-\-config " file
+Read
+.I file
+instead of
+.IR peers.config .
+.TP
+.B \-\-help
+Print usage information and exit.
+.TP
+.B \-\-version
+Print the version and exit.
+.SH COMMANDS
+.TP
+.B init
+Clone only missing peers from their configured branches.
+.TP
+.B status
+List missing peers and show short branch and working tree status offline.
+.TP
+.B verify
+Check each origin and effective push URL, branch, upstream and working tree
+without contacting a remote.
+.TP
+.BR pull ", " update
+Fetch each configured branch and fast-forward the local branch.
+Do not merge divergent histories or stash local changes.
+.TP
+.B push
+Push only the configured branches, without force or tags.
+Refuse a prepared release in
+.I .git/releases/X.Y.Z
+if its tag is missing from the remote or differs from the local tag.
+.SH CONFIGURATION
+Use a regular file in Git configuration syntax.
+Specify one URL or absolute path and one branch per peer:
+.PP
+.in +4n
+.EX
+[peer "orgwide"]
+    url = https://github.com/orgwide/orgwide.git
+    branch = main
+.EE
+.in
+.PP
+Names start with an ASCII letter or digit and contain only ASCII letters,
+digits, periods, underscores and hyphens.
+Use distinct names even on case-insensitive file systems.
+Includes and unknown keys are not supported.
+Use only trusted configuration files and repositories.
+.PP
+Existing checkouts must be independent clones with one matching origin URL.
+Orgwide rejects symlinks in place of the configuration file, checkout or
+.I .git
+directory.
+Except for
+.B init
+and
+.BR status ,
+local operations require clean working trees and the configured branch
+tracking its counterpart on origin.
+.SH EXIT STATUS
+Zero on success, 1 on operational failure and 2 on invalid usage.
+Ordinary checkout commands continue after a peer fails.
+Completed changes remain in place.
+.SH EXAMPLES
+.EX
+orgwide \-C ~/work \-\-config project/peers.config status
+.EE
+.SH SEE ALSO
+.BR git (1),
+.BR git-config (1),
+.BR git-status (1)

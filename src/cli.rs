@@ -1,0 +1,97 @@
+// SPDX-License-Identifier: Apache-2.0 OR MIT
+// Copyright (c) 2027 Orgwide Contributors
+
+use argh::FromArgs;
+use std::{env, path::PathBuf, process};
+
+/// Manage a group of Git repositories.
+#[derive(FromArgs)]
+pub struct Cli {
+    /// directory containing peer checkouts (default: current directory)
+    #[argh(option, short = 'C', default = "PathBuf::from(\".\")")]
+    pub directory: PathBuf,
+    /// peer file relative to the checkout directory (default: peers.config)
+    #[argh(option, default = "PathBuf::from(\"peers.config\")")]
+    pub config: PathBuf,
+    /// print the version and exit
+    #[argh(switch)]
+    version: bool,
+    #[argh(subcommand)]
+    command: Option<Command>,
+}
+
+#[derive(FromArgs)]
+#[argh(subcommand)]
+pub enum Command {
+    Init(Init),
+    Status(Status),
+    Verify(Verify),
+    Pull(Pull),
+    Update(Update),
+    Push(Push),
+}
+
+/// Clone missing repositories.
+#[derive(FromArgs)]
+#[argh(subcommand, name = "init")]
+pub struct Init {}
+
+/// Show branch status and local changes.
+#[derive(FromArgs)]
+#[argh(subcommand, name = "status")]
+pub struct Status {}
+
+/// Check origins, branches, upstreams and clean checkouts.
+#[derive(FromArgs)]
+#[argh(subcommand, name = "verify")]
+pub struct Verify {}
+
+/// Fast-forward configured branches.
+#[derive(FromArgs)]
+#[argh(subcommand, name = "pull")]
+pub struct Pull {}
+
+/// Alias for pull.
+#[derive(FromArgs)]
+#[argh(subcommand, name = "update")]
+pub struct Update {}
+
+/// Push configured branches without tags.
+#[derive(FromArgs)]
+#[argh(subcommand, name = "push")]
+pub struct Push {}
+
+fn usage(message: &str) -> ! {
+    eprintln!("orgwide: {message}\nTry 'orgwide --help'.");
+    process::exit(2)
+}
+
+pub fn parse() -> (Cli, Command) {
+    let args: Vec<_> = env::args_os()
+        .skip(1)
+        .map(|s| {
+            s.into_string()
+                .unwrap_or_else(|_| usage("invalid UTF-8 argument"))
+        })
+        .collect();
+    let args: Vec<_> = args.iter().map(String::as_str).collect();
+    let mut cli = Cli::from_args(&["orgwide"], &args).unwrap_or_else(|exit| {
+        if exit.status.is_err() {
+            usage(&exit.output);
+        }
+        println!("{}", exit.output);
+        process::exit(0)
+    });
+    if cli.version {
+        if args.len() != 1 {
+            usage("--version takes no other arguments");
+        }
+        println!("orgwide {}", env!("CARGO_PKG_VERSION"));
+        process::exit(0);
+    }
+    let command = cli
+        .command
+        .take()
+        .unwrap_or_else(|| usage("missing command"));
+    (cli, command)
+}
