@@ -245,7 +245,7 @@ impl Peer {
                     ])?;
                 }
             }
-            Command::Pull(_) | Command::Update(_) => {
+            Command::Pull(_) => {
                 self.clean()?;
                 let upstream = format!("refs/remotes/origin/{branch}");
                 println!("{name}: updating {branch}");

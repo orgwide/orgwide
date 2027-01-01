@@ -30,7 +30,6 @@ pub enum Command {
     Status(Status),
     Verify(Verify),
     Pull(Pull),
-    Update(Update),
     Push(Push),
     Issues(Issues),
     Prs(Prs),
@@ -56,11 +55,6 @@ pub struct Verify {}
 #[derive(FromArgs)]
 #[argh(subcommand, name = "pull")]
 pub struct Pull {}
-
-/// Alias for pull.
-#[derive(FromArgs)]
-#[argh(subcommand, name = "update")]
-pub struct Update {}
 
 /// Push configured branches without tags.
 #[derive(FromArgs)]
