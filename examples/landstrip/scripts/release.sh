@@ -54,7 +54,7 @@ finish_release() {
     git -C "$repo" verify-tag "$tag"
   done
 
-  "$scripts/../orgwide" verify
+  "${ORGWIDE:-orgwide}" -C "$root" --config "$scripts/../peers.config" verify
   for repo in "${repos[@]}"; do
     dir=$root/$repo
     [[ $(git -C "$dir" rev-parse HEAD) == "$(<"$repo.head")" ]] ||

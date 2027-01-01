@@ -141,7 +141,7 @@ coordinate_release() {
     [[ $actual == "$expected" ]] || die "$repo: signed release inputs differ"
   done
   check_publishers
-  "$scripts/../orgwide" verify
+  "${ORGWIDE:-orgwide}" -C "$root" --config "$scripts/../peers.config" verify
   for repo in "${repos[@]}"; do
     if [[ $target == push ]]; then
       push_pair "$repo"

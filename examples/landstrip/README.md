@@ -1,6 +1,17 @@
 # Landstrip repositories
 
-Clone these repositories beside `orgwide/`:
+Use the installed Orgwide executable with the five Landstrip repositories.
+You do not need a fork of Orgwide. From the Orgwide source tree, run:
+
+```sh
+make -C examples/landstrip WORKSPACE="$HOME/work/github.com/landstrip" status
+make -C examples/landstrip WORKSPACE="$HOME/work/github.com/landstrip" verify
+```
+
+Set `WORKSPACE` the same way for the other targets. Alternatively, copy
+this example directory to `orgwide/` beside the checkouts. The Makefile
+defaults to the parent directory in that layout. Run `make init` from
+`orgwide/` to clone missing repositories.
 
 - [landstrip] builds the CLI and seven supporting crates. It produces
   archives and AppImages with SHA-256 and source commit receipts.

@@ -1,34 +1,48 @@
 # SPDX-License-Identifier: Apache-2.0 OR MIT
-# Copyright (c) 2026 Orgwide Contributors
+# Copyright (c) 2027 Orgwide Contributors
 
-export MAKE
+CARGO ?= cargo
+MANDOC ?= mandoc
+SHELLCHECK ?= shellcheck
+PREFIX ?= /usr/local
+export CARGO MAKE
 
-.DEFAULT_GOAL := help
-.PHONY: help init status issues prs automerge update pull push integration check-release release publish
+.PHONY: help all check clippy test ci format install uninstall clean
 
-help:
-	@printf '%s\n' 'Run from orgwide/:'
-	@printf '  make %-23s  %s\n' \
-		'init' 'Clone missing repositories' \
-		'status' 'Show local changes and missing checkouts' \
-		'issues' 'Summarize issues across peer repositories' \
-		'prs' 'Summarize pull requests across peer repositories' \
-		'automerge' 'Cherry-pick eligible Dependabot PRs locally' \
-		'update' 'Fast-forward clean checkouts' \
-		'pull' 'Alias for make update' \
-		'push' 'Push configured branches from clean checkouts' \
-		'push VERSION=X.Y.Z' 'Push each release branch and signed tag together' \
-		'integration' 'Test both extensions against a local build' \
-		'check-release' 'Verify release versions and build the site' \
-		'release VERSION=X.Y.Z' 'Check, commit and sign a local release' \
-		'publish [VERSION=X.Y.Z]' 'Publish the pushed release' \
-		'help' 'Show this help'
+help: ## Show this help
+	@awk -F ':[^#]*## ?' '/^[a-z]+:[^#]*##/ { printf "  make %-12s %s\n", $$1, $$2 }' Makefile
 
-init status update pull push:
-	./orgwide $@
+all: ## Build Orgwide
+	$(CARGO) build --locked
 
-issues prs automerge:
-	@./orgwide $@
+check: ## Check formatting, scripts and documentation
+	$(CARGO) fmt --all --check
+	cd examples/landstrip/scripts && $(SHELLCHECK) -x integration.sh check-release.sh version.sh integrity.sh
+	$(MANDOC) -T lint man/man1/orgwide.1
+	@awk 'length > 80 { print FILENAME ":" FNR ": over 80 columns"; bad = 1 } \
+		END { exit bad }' README.md examples/landstrip/README.md
 
-integration check-release release publish:
-	bash scripts/integration.sh $@
+clippy: ## Lint all Rust targets
+	$(CARGO) clippy --locked --all-targets -- -D warnings
+
+test: ## Run Cargo tests
+	$(CARGO) test --locked
+
+ci: check clippy test all ## Run checks and exercise the CLI
+	$(CARGO) run --locked --quiet -- --version
+	$(CARGO) run --locked --quiet -- --help >/dev/null
+
+format: ## Format Rust sources
+	$(CARGO) fmt --all
+
+install: ## Install the executable and manual under PREFIX
+	$(CARGO) build --locked --release --target-dir target
+	install -d "$(DESTDIR)$(PREFIX)/bin" "$(DESTDIR)$(PREFIX)/share/man/man1"
+	install -m 755 target/release/orgwide "$(DESTDIR)$(PREFIX)/bin/"
+	install -m 644 man/man1/orgwide.1 "$(DESTDIR)$(PREFIX)/share/man/man1/"
+
+uninstall: ## Remove the installed executable and manual
+	rm -f "$(DESTDIR)$(PREFIX)/bin/orgwide" "$(DESTDIR)$(PREFIX)/share/man/man1/orgwide.1"
+
+clean: ## Remove build outputs
+	$(CARGO) clean

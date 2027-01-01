@@ -55,13 +55,12 @@ trap 'exit 129' HUP
 trap 'exit 130' INT
 trap 'exit 143' TERM
 
-cd -P -- "$(dirname -- "$0")"
-scripts=$PWD
-cd -P ../..
+scripts=$(cd -P -- "$(dirname -- "$0")" && pwd -P)
+cd -P -- "${WORKSPACE:-..}"
 root=$PWD
 version=${VERSION:-}
 if [[ $target == release || $target == publish || $target == push ]]; then
-  "$scripts/../orgwide" verify
+  "${ORGWIDE:-orgwide}" -C "$root" --config "$scripts/../peers.config" verify
   if [[ $target == publish && -z $version ]]; then
     tags=$(git -C landstrip tag --merged HEAD --sort=-v:refname --list '[0-9]*.[0-9]*.[0-9]*')
     version=${tags%%$'\n'*}
@@ -83,8 +82,8 @@ if [[ $target == release || $target == publish || $target == push ]]; then
 fi
 for repo in "${repos[@]}"; do
   if [[ ! -e $repo && ! -L $repo ]]; then
-    printf '%s: missing %s; run make -C %q init\n' \
-      "$target" "$repo" "${scripts%/*}" >&2
+    printf '%s: missing %s; run make -C %q WORKSPACE=%q init\n' \
+      "$target" "$repo" "${scripts%/*}" "$root" >&2
     exit 1
   fi
   if [[ -L $repo || ! -d $repo/.git || -L $repo/.git ]]; then
