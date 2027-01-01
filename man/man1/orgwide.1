@@ -7,6 +7,7 @@ orgwide \- manage a group of Git repositories
 .B orgwide
 .RB [ \-C " \fIdirectory\fR]"
 .RB [ \-\-config " \fIfile\fR]"
+.RB [ \-\-gh\-auth ]
 .I command
 .br
 .B orgwide
@@ -27,6 +28,15 @@ Read
 .I file
 instead of
 .IR peers.config .
+.TP
+.B \-\-gh\-auth
+Use
+.B gh auth token \-\-hostname github.com
+instead of reading a token from the environment.
+Valid only with
+.B issues
+and
+.BR prs .
 .TP
 .B \-\-help
 Print usage information and exit.
@@ -54,6 +64,15 @@ Push only the configured branches, without force or tags.
 Refuse a prepared release in
 .I .git/releases/X.Y.Z
 if its tag is missing from the remote or differs from the local tag.
+.TP
+.B issues
+List open GitHub issues by label, repository and number.
+The first matching label wins: bug, dependencies, documentation,
+enhancement or question.
+Unmatched issues come last.
+.TP
+.B prs
+List open GitHub pull requests: drafts, Dependabot updates, then the rest.
 .SH CONFIGURATION
 Use a regular file in Git configuration syntax.
 Specify one URL or absolute path and one branch per peer:
@@ -82,6 +101,11 @@ and
 .BR status ,
 local operations require clean working trees and the configured branch
 tracking its counterpart on origin.
+GitHub listings need no local checkouts.
+.SH ENVIRONMENT
+.TP
+.BR GH_TOKEN ", " GITHUB_TOKEN
+GitHub API token, in order of precedence.
 .SH EXIT STATUS
 Zero on success, 1 on operational failure and 2 on invalid usage.
 Ordinary checkout commands continue after a peer fails.
@@ -89,6 +113,7 @@ Completed changes remain in place.
 .SH EXAMPLES
 .EX
 orgwide \-C ~/work \-\-config project/peers.config status
+orgwide \-\-gh\-auth prs
 .EE
 .SH SEE ALSO
 .BR git (1),

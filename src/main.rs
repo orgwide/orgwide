@@ -4,23 +4,42 @@
 mod cli;
 mod config;
 mod git;
+mod github;
 mod host;
 
+#[cfg(windows)]
+extern crate openssl_sys;
+
 use anyhow::{Context, Result};
+use cli::Command;
+use github::Query;
 use std::{env, process::ExitCode};
 
 fn run() -> Result<ExitCode> {
     let (cli, command) = cli::parse();
     env::set_current_dir(&cli.directory).with_context(|| cli.directory.display().to_string())?;
     let peers = config::load(&cli.config)?;
-    let mut status = ExitCode::SUCCESS;
-    for peer in &peers {
-        if let Err(err) = peer.run(&command) {
-            eprintln!("orgwide: {}: {err:#}", peer.name);
-            status = ExitCode::FAILURE;
+    match command {
+        Command::Issues(_) | Command::Prs(_) => {
+            let query = if matches!(command, Command::Issues(_)) {
+                Query::Issues
+            } else {
+                Query::Prs
+            };
+            github::print(query, &github::query(&peers, query, cli.gh_auth)?)
         }
-    }
-    Ok(status)
+        _ => {
+            let mut status = ExitCode::SUCCESS;
+            for peer in &peers {
+                if let Err(err) = peer.run(&command) {
+                    eprintln!("orgwide: {}: {err:#}", peer.name);
+                    status = ExitCode::FAILURE;
+                }
+            }
+            return Ok(status);
+        }
+    }?;
+    Ok(ExitCode::SUCCESS)
 }
 
 fn main() -> ExitCode {

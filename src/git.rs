@@ -262,6 +262,7 @@ impl Peer {
                     &upstream,
                 ])?;
             }
+            _ => unreachable!(),
         }
         Ok(())
     }

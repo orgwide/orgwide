@@ -13,6 +13,9 @@ pub struct Cli {
     /// peer file relative to the checkout directory (default: peers.config)
     #[argh(option, default = "PathBuf::from(\"peers.config\")")]
     pub config: PathBuf,
+    /// use gh auth token for GitHub requests
+    #[argh(switch)]
+    pub gh_auth: bool,
     /// print the version and exit
     #[argh(switch)]
     version: bool,
@@ -29,6 +32,8 @@ pub enum Command {
     Pull(Pull),
     Update(Update),
     Push(Push),
+    Issues(Issues),
+    Prs(Prs),
 }
 
 /// Clone missing repositories.
@@ -60,6 +65,16 @@ pub struct Update {}
 #[derive(FromArgs)]
 #[argh(subcommand, name = "push")]
 pub struct Push {}
+
+/// List open GitHub issues.
+#[derive(FromArgs)]
+#[argh(subcommand, name = "issues")]
+pub struct Issues {}
+
+/// List open GitHub pull requests.
+#[derive(FromArgs)]
+#[argh(subcommand, name = "prs")]
+pub struct Prs {}
 
 fn usage(message: &str) -> ! {
     eprintln!("orgwide: {message}\nTry 'orgwide --help'.");
@@ -93,5 +108,8 @@ pub fn parse() -> (Cli, Command) {
         .command
         .take()
         .unwrap_or_else(|| usage("missing command"));
+    if cli.gh_auth && !matches!(command, Command::Issues(_) | Command::Prs(_)) {
+        usage("--gh-auth requires issues or prs");
+    }
     (cli, command)
 }
