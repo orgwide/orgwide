@@ -159,8 +159,11 @@ async function download(url, wait) {
     if (response.status === 200) return response;
     await response.body?.cancel();
     if (response.status !== 404) throw new Error(`${url}: HTTP ${response.status}`);
-    if (!wait || attempt === 6) return null;
-    await sleep(5000);
+    if (!wait) return null;
+    // npm may accept a publish several minutes before the registry serves it.
+    if (attempt === 60) throw new Error(`Timed out waiting for npm: ${url}`);
+    if (attempt % 6 === 0) console.error(`Waiting for npm: ${url}`);
+    await sleep(10_000);
   }
 }
 
@@ -206,7 +209,7 @@ async function main() {
     ], { stdio: 'inherit' });
     if (result.error) throw result.error;
     // A concurrent publish or lost response is safe only if the registry agrees.
-    assert(await present(pkg, true), `Not published: ${pkg.name}@${version}`);
+    assert(await present(pkg, result.status === 0), `npm publish failed: ${pkg.name}@${version}`);
     audit([pkg]);
   }
 }
