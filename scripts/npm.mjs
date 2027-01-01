@@ -9,6 +9,7 @@ import {
 } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { libraries } from './libraries.mjs';
 
 const platforms = process.argv.slice(2);
 if (!platforms.length) throw new Error('Usage: node scripts/npm.mjs PLATFORM ...');
@@ -77,7 +78,8 @@ function stagePlatform(dir, platform, launcher) {
     const tar = process.env.TAR || 'tar';
     const listing = execFileSync(tar, ['-tzf', '-'], { input: bytes, encoding: 'utf8' });
     const files = listing.replace(/\r?\n$/, '').split(/\r?\n/);
-    const required = [binary, ...shared, ...notices];
+    const runtime = [binary, ...libraries(os, cpu)];
+    const required = [...runtime, ...shared, ...notices];
     if (files.length !== required.length || !required.every((file) => files.includes(file))) {
       throw new Error(`Unexpected contents of ${asset}: ${files.join(', ')}`);
     }
@@ -89,7 +91,7 @@ function stagePlatform(dir, platform, launcher) {
         throw new Error(`${file} in ${asset} differs from the checkout`);
       }
     }
-    renameSync(join(dir, binary), target);
+    for (const file of runtime) renameSync(join(dir, file), join(dir, 'bin', file));
     chmodSync(target, 0o755);
   }
   writeManifest(dir, {
@@ -132,8 +134,18 @@ try {
     'pack', '--json', '--offline', '--ignore-scripts', '--pack-destination', 'packed',
     ...platforms.map((platform) => `./${platform}`), './launcher',
   ], { cwd: stage, encoding: 'utf8' });
-  for (const { filename: file } of JSON.parse(packages)) {
-    renameSync(join(packed, file), join('artifacts', file));
+  const files = JSON.parse(packages).map(({ filename }) => filename);
+  const expected = [...Object.keys(optionalDependencies), name].map((pkg) =>
+    `${pkg.slice(1).replace('/', '-')}-${version}.tgz`);
+  if (files.length !== expected.length || !expected.every((file) => files.includes(file))) {
+    throw new Error('npm pack returned an unexpected set of packages');
+  }
+  for (const file of files) {
+    const path = join(packed, file);
+    const digest = createHash('sha256').update(readFileSync(path)).digest('hex');
+    writeFileSync(`${path}.sha256`, `${digest}  ${file}\n`);
+    renameSync(path, join('artifacts', file));
+    renameSync(`${path}.sha256`, join('artifacts', `${file}.sha256`));
     console.log(file);
   }
 } finally {

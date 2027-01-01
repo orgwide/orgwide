@@ -21,9 +21,10 @@ all: ## Build Orgwide
 
 check: ## Check formatting, packaging scripts and documentation
 	$(CARGO) fmt --all --check
-	$(SHELLCHECK) -x scripts/*.sh scripts/host/linux/*.sh
+	$(SHELLCHECK) -x scripts/*.sh scripts/host/*/*.sh
 	cd examples/landstrip/scripts && $(SHELLCHECK) -x integration.sh check-release.sh version.sh integrity.sh
 	$(NODE) --check scripts/npm.mjs
+	$(NODE) --check scripts/libraries.mjs
 	$(NODE) --check npm/bin/orgwide.js
 	$(MANDOC) -T lint man/man1/orgwide.1
 	@awk 'length > 80 { print FILENAME ":" FNR ": over 80 columns"; bad = 1 } \
