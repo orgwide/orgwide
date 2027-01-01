@@ -132,6 +132,11 @@ impl Peer {
         Ok(())
     }
 
+    pub fn verify(&self) -> Result<()> {
+        self.origin()?;
+        self.clean()
+    }
+
     fn guard_releases(&self) -> Result<()> {
         let dir = Path::new(&self.name).join(".git/releases");
         if !plain_directory(&dir)? {

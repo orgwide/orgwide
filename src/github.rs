@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 // Copyright (c) 2027 Orgwide Contributors
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 use std::env;
 use std::io::{self, IsTerminal, Write};
 use std::process::Command;
@@ -29,10 +29,13 @@ const PR_CLASSES: [&str; 3] = ["draft", "dependabot", "regular"];
 pub enum Query {
     Issues,
     Prs,
+    Automerge,
 }
 
 pub struct Row {
+    pub peer: usize,
     pub number: u64,
+    pub head: Option<String>,
     pub class: &'static str,
     pub reference: String,
     repo: String,
@@ -205,10 +208,17 @@ impl Client {
         Ok((items, headers.next))
     }
 
-    fn fetch(&mut self, query: Query, repo: &str, name: &str) -> Result<BTreeMap<u64, Row>> {
+    fn fetch(
+        &mut self,
+        query: Query,
+        repo: &str,
+        name: &str,
+        peer: usize,
+        branch: &str,
+    ) -> Result<BTreeMap<u64, Row>> {
         let endpoint = match query {
             Query::Issues => "issues",
-            Query::Prs => "pulls",
+            Query::Prs | Query::Automerge => "pulls",
         };
         let mut rows = BTreeMap::new();
         for n in 1..=MAX_PAGES {
@@ -218,7 +228,7 @@ impl Client {
             );
             let (items, next) = self.page(&url).with_context(|| format!("page {n}"))?;
             for item in items {
-                if let Some(row) = item.row(query, repo, name)? {
+                if let Some(row) = item.row(query, peer, repo, name, branch)? {
                     rows.insert(row.number, row);
                 }
             }
@@ -239,6 +249,8 @@ struct Item {
     labels: Option<Vec<Label>>,
     draft: Option<bool>,
     user: Option<User>,
+    head: Option<Head>,
+    base: Option<Base>,
 }
 
 fn present<'de, D: serde::Deserializer<'de>>(field: D) -> Result<bool, D::Error> {
@@ -254,6 +266,22 @@ struct Label {
 #[derive(Deserialize)]
 struct User {
     login: String,
+}
+
+#[derive(Deserialize)]
+struct Head {
+    repo: Option<Source>,
+    sha: Option<String>,
+}
+
+#[derive(Deserialize)]
+struct Source {
+    full_name: String,
+}
+
+#[derive(Deserialize)]
+struct Base {
+    r#ref: String,
 }
 
 impl Item {
@@ -278,7 +306,14 @@ impl Item {
         })
     }
 
-    fn row(self, query: Query, repo: &str, name: &str) -> Result<Option<Row>> {
+    fn row(
+        self,
+        query: Query,
+        peer: usize,
+        repo: &str,
+        name: &str,
+        branch: &str,
+    ) -> Result<Option<Row>> {
         if query == Query::Issues && self.pull_request {
             return Ok(None);
         }
@@ -288,12 +323,31 @@ impl Item {
             "invalid number"
         );
         let class = self.class(query)?;
+        let mut head = None;
+        if query == Query::Automerge {
+            let source = self.head.as_ref().and_then(|h| h.repo.as_ref());
+            if self.draft != Some(false)
+                || class != "dependabot"
+                || !source.is_some_and(|s| s.full_name.eq_ignore_ascii_case(repo))
+                || !self.base.is_some_and(|b| b.r#ref == branch)
+            {
+                return Ok(None);
+            }
+            head = self.head.and_then(|h| h.sha);
+            ensure!(
+                head.as_ref().is_some_and(|sha| matches!(sha.len(), 40 | 64)
+                    && sha.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'))),
+                "#{number}: invalid head"
+            );
+        }
         let title = self.title.context("missing title")?.replace(
             |c: char| c.is_control() || matches!(c, '\u{2028}' | '\u{2029}'),
             " ",
         );
         Ok(Some(Row {
+            peer,
             number,
+            head,
             class,
             reference: format!("{name}#{number}"),
             repo: repo.to_owned(),
@@ -303,27 +357,31 @@ impl Item {
 }
 
 pub fn query(peers: &[Peer], query: Query, gh_auth: bool) -> Result<Vec<Row>> {
-    let mut repos = BTreeSet::new();
-    for peer in peers {
+    let mut repos = BTreeMap::new();
+    for (i, peer) in peers.iter().enumerate() {
         let repo = repository(&peer.url).with_context(|| {
             format!("{}: expected a GitHub.com SSH or HTTPS peer URL", peer.name)
         })?;
-        repos.insert(repo);
+        repos.entry(repo).or_insert(i);
     }
-    let mut owners = repos.iter().filter_map(|repo| repo.split('/').next());
+    ensure!(
+        query != Query::Automerge || repos.len() == peers.len(),
+        "duplicate automerge repository"
+    );
+    let mut owners = repos.keys().filter_map(|repo| repo.split('/').next());
     let full = owners
         .next()
         .is_some_and(|first| owners.any(|owner| owner != first));
     let mut client = Client::new(gh_auth)?;
     let mut rows = Vec::new();
     let mut errors = Vec::new();
-    for repo in repos {
+    for (repo, i) in repos {
         let name = if full {
             &repo
         } else {
             repo.split_once('/').unwrap().1
         };
-        match client.fetch(query, &repo, name) {
+        match client.fetch(query, &repo, name, i, &peers[i].branch) {
             Ok(found) => rows.extend(found.into_values()),
             Err(error) => {
                 errors.push(format!("{repo}: query failed: {error:#}"));
@@ -351,6 +409,7 @@ pub fn print(query: Query, rows: &[Row]) -> Result<()> {
     let (heading, path, column) = match query {
         Query::Issues => ("ISSUE", "issues", "CLASS"),
         Query::Prs => ("PR", "pull", "CLASS"),
+        Query::Automerge => ("PR", "pull", "RESULT"),
     };
     let mut width = heading.len();
     let mut class_width = column.len();

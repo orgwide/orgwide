@@ -34,6 +34,7 @@ pub enum Command {
     Push(Push),
     Issues(Issues),
     Prs(Prs),
+    Automerge(Automerge),
 }
 
 /// Clone missing repositories.
@@ -76,6 +77,11 @@ pub struct Issues {}
 #[argh(subcommand, name = "prs")]
 pub struct Prs {}
 
+/// Apply eligible Dependabot pull requests locally.
+#[derive(FromArgs)]
+#[argh(subcommand, name = "automerge")]
+pub struct Automerge {}
+
 fn usage(message: &str) -> ! {
     eprintln!("orgwide: {message}\nTry 'orgwide --help'.");
     process::exit(2)
@@ -108,8 +114,13 @@ pub fn parse() -> (Cli, Command) {
         .command
         .take()
         .unwrap_or_else(|| usage("missing command"));
-    if cli.gh_auth && !matches!(command, Command::Issues(_) | Command::Prs(_)) {
-        usage("--gh-auth requires issues or prs");
+    if cli.gh_auth
+        && !matches!(
+            command,
+            Command::Issues(_) | Command::Prs(_) | Command::Automerge(_)
+        )
+    {
+        usage("--gh-auth requires issues, prs or automerge");
     }
     (cli, command)
 }

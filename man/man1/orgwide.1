@@ -34,9 +34,10 @@ Use
 .B gh auth token \-\-hostname github.com
 instead of reading a token from the environment.
 Valid only with
-.B issues
+.BR issues ,
+.B prs
 and
-.BR prs .
+.BR automerge .
 .TP
 .B \-\-help
 Print usage information and exit.
@@ -73,6 +74,15 @@ Unmatched issues come last.
 .TP
 .B prs
 List open GitHub pull requests: drafts, Dependabot updates, then the rest.
+.TP
+.B automerge
+Cherry-pick non-draft, single-commit Dependabot pull requests from the same
+repository targeting the configured branch.
+Requires Git 2.45 or later.
+All local branches must match their live remote tips.
+Check the fetched head before each pick and add a sign-off to each commit.
+Report applied, conflicting and empty changes.
+Do not push commits or close pull requests.
 .SH CONFIGURATION
 Use a regular file in Git configuration syntax.
 Specify one URL or absolute path and one branch per peer:
@@ -109,6 +119,7 @@ GitHub API token, in order of precedence.
 .SH EXIT STATUS
 Zero on success, 1 on operational failure and 2 on invalid usage.
 Ordinary checkout commands continue after a peer fails.
+Automerge stops on unexpected errors.
 Completed changes remain in place.
 .SH EXAMPLES
 .EX

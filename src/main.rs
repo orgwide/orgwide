@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 // Copyright (c) 2027 Orgwide Contributors
 
+mod automerge;
 mod cli;
 mod config;
 mod git;
@@ -28,6 +29,7 @@ fn run() -> Result<ExitCode> {
             };
             github::print(query, &github::query(&peers, query, cli.gh_auth)?)
         }
+        Command::Automerge(_) => automerge::run(&peers, cli.gh_auth),
         _ => {
             let mut status = ExitCode::SUCCESS;
             for peer in &peers {
