@@ -16,6 +16,8 @@ npm install --global @orgwide/orgwide
 
 On Linux, install FUSE or set `APPIMAGE_EXTRACT_AND_RUN=1` to run the
 AppImage without mounting it.
+On macOS and Windows, extract the archive and keep the shared libraries
+beside the executable.
 
 See [Build and package Orgwide](docs/build.md) to build from source.
 

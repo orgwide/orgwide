@@ -17,18 +17,16 @@ Run `make help` to list the build targets.
 ## Release
 
 Configure Git to sign tags. From a clean checkout, run
-`make release VERSION=0.1.0` for the first release. It runs `make ci` and
-signs a local tag at HEAD without creating a commit. Later releases require
-a newer version and changes since the previous tag. The target updates and
-commits the manifests if the version changes. The tag credits each change
-to its author and lists all authors by name.
+`make release VERSION=0.1.1` for the release after 0.1.0. The target runs
+`make ci`, commits the manifest changes if needed and signs a local tag.
+The release notes credit each change to its author and list all authors.
 
 ## Package
 
 Use macOS with the Xcode command line tools for the five-platform build.
-Install Bash, Git, Make, jq, Perl, cargo-zigbuild, Zig, curl, GnuPG, zstd,
-shasum and an objdump that supports Windows PE files. Install the Rust
-targets with:
+Install Bash, Git, Make, CMake, Ninja, jq, Perl, cargo-zigbuild, Zig, curl,
+GnuPG, zstd, shasum and an objdump that supports Windows PE files. Install
+the Rust targets with:
 
 ```sh
 rustup target add aarch64-apple-darwin \
@@ -48,5 +46,32 @@ Linux AppImages bundle shared libcurl and OpenSSL. The build uses Apple's
 runtime. To build only the Linux packages, run
 `make package PLATFORMS="linux-x64 linux-arm64"`.
 
-macOS and Windows builds produce tar archives. Windows builds use signed
-MSYS2 OpenSSL archives.
+macOS and Windows tar archives bundle shared libcurl and OpenSSL. The npm
+packages put the same libraries next to the executable. Windows builds use
+signed MSYS2 OpenSSL archives.
+
+## Publish
+
+Use GitHub CLI with write access to Orgwide releases and Actions. Install
+Node.js 24.24.0 with npm 11.21.3 for provenance verification. Configure the
+`npm` environment in GitHub Actions. For all six npm packages, set the
+trusted publisher to GitHub Actions, owner `orgwide`, repository `orgwide`,
+workflow `publish-npm.yml` and environment `npm`. The workflow must exist
+on the default branch and at the release tag.
+
+Once GitHub has the signed tag, run `make publish` from the tagged checkout
+with the files from `make package`. It verifies the tag, stages a draft and
+uploads the five native packages, six npm tarballs, checksums and commit
+IDs. GitHub Actions publishes the platform packages before the launcher
+using OIDC. The draft becomes public only after the registry bytes and
+provenance match. To resume, rerun `make publish` with the same files.
+The target rejects conflicting assets instead of replacing them.
+
+### Recover 0.1.0
+
+From a checkout with the publish target, run `make publish VERSION=0.1.0`
+with the original files in `artifacts/`. Do not rebuild them. This checks
+the original tag and archives, generates the missing npm checksums and
+verifies the six tarballs against npm. It publishes only the GitHub
+Release. The existing npm packages lack provenance and cannot be replaced.
+The original macOS and Windows builds link libcurl and OpenSSL statically.
