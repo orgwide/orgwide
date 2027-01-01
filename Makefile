@@ -4,12 +4,14 @@
 CARGO ?= cargo
 MANDOC ?= mandoc
 SHELLCHECK ?= shellcheck
+NODE ?= node
+NPM ?= npm
 PREFIX ?= /usr/local
 PLATFORMS ?=
 VERSION ?=
-export CARGO MAKE PLATFORMS VERSION
+export CARGO MAKE NODE NPM PLATFORMS VERSION
 
-.PHONY: help all check clippy test ci format install uninstall package release clean
+.PHONY: help all check clippy test ci format install uninstall package npm release clean
 
 help: ## Show this help
 	@awk -F ':[^#]*## ?' '/^[a-z]+:[^#]*##/ { printf "  make %-12s %s\n", $$1, $$2 }' Makefile
@@ -21,6 +23,8 @@ check: ## Check formatting, packaging scripts and documentation
 	$(CARGO) fmt --all --check
 	$(SHELLCHECK) -x scripts/*.sh scripts/host/linux/*.sh
 	cd examples/landstrip/scripts && $(SHELLCHECK) -x integration.sh check-release.sh version.sh integrity.sh
+	$(NODE) --check scripts/npm.mjs
+	$(NODE) --check npm/bin/orgwide.js
 	$(MANDOC) -T lint man/man1/orgwide.1
 	@awk 'length > 80 { print FILENAME ":" FNR ": over 80 columns"; bad = 1 } \
 		END { exit bad }' README.md docs/build.md examples/landstrip/README.md
@@ -47,8 +51,11 @@ install: ## Install the executable and manual under PREFIX
 uninstall: ## Remove the installed executable and manual
 	rm -f "$(DESTDIR)$(PREFIX)/bin/orgwide" "$(DESTDIR)$(PREFIX)/share/man/man1/orgwide.1"
 
-package: ## Package native binaries from HEAD for PLATFORMS
+package: ## Build native packages and, for all platforms, npm tarballs
 	bash scripts/package.sh
+
+npm: ## Repack npm tarballs from existing native artifacts
+	bash -eu -c 'source scripts/platforms.sh; exec "$$NODE" scripts/npm.mjs "$${platforms[@]}"'
 
 release: ## Validate and sign VERSION=X.Y.Z locally
 	bash scripts/release.sh

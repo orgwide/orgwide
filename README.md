@@ -7,8 +7,15 @@ open GitHub issues and pull requests across the workspace.
 ## Installation
 
 Install Git and [download Orgwide][releases] for Linux or Windows (x64 or
-ARM64) or macOS (Apple Silicon). On Linux, install FUSE or set
-`APPIMAGE_EXTRACT_AND_RUN=1` to run the AppImage without mounting it.
+ARM64) or macOS (Apple Silicon). With Node.js 18 or later, you can install
+the same binary through npm:
+
+```sh
+npm install --global @orgwide/orgwide
+```
+
+On Linux, install FUSE or set `APPIMAGE_EXTRACT_AND_RUN=1` to run the
+AppImage without mounting it.
 
 See [Build and package Orgwide](docs/build.md) to build from source.
 

@@ -39,6 +39,10 @@ Run `make package` from a clean checkout to build from HEAD. The target
 writes the packages, SHA-256 checksums and source commit IDs to `artifacts/`
 without publishing or pushing.
 
+For a full build, install Node.js and npm. `make package` verifies the
+five native artifacts and packs the npm launcher and platform packages.
+Selecting fewer platforms builds only the native artifacts.
+
 Linux AppImages bundle shared libcurl and OpenSSL. The build uses Apple's
 `container` on macOS and `docker` on Linux. Set `CONTAINER` to select another
 runtime. To build only the Linux packages, run

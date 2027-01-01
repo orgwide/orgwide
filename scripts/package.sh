@@ -48,6 +48,10 @@ for platform in "${selected[@]}"; do
       export CARGO_ZIGBUILD_ZIG_PATH ;;
   esac
 done
+if ((${#selected[@]} == ${#platforms[@]})); then
+  NODE=${NODE:-node}
+  require "$NODE" "${NPM:-npm}"
+fi
 
 commit=$(git rev-parse HEAD)
 epoch=$(git show -s --format=%ct "$commit")
@@ -125,3 +129,6 @@ cd "$root"
 [[ $(git rev-parse HEAD) == "$commit" ]] || die 'HEAD changed during packaging'
 mkdir -p artifacts
 mv "$work/out/"* artifacts/
+if ((${#selected[@]} == ${#platforms[@]})); then
+  "$NODE" scripts/npm.mjs "${platforms[@]}"
+fi
