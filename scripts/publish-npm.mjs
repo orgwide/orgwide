@@ -130,7 +130,27 @@ function verifyProvenance({ name, digest }, verified) {
   ]);
 }
 
-function audit(published) {
+async function auditSignatures(cwd) {
+  for (let attempt = 0; ; attempt++) {
+    const result = spawnSync(npm, [
+      'audit', 'signatures', '--json', '--include-attestations', '--prefer-online', `--registry=${registry}`,
+    ], { cwd, encoding: 'utf8' });
+    if (result.error) throw result.error;
+    const output = JSON.parse(result.stdout || '{}');
+    if (result.status === 0) return output.verified;
+    // npm reads the package document, which the CDN caches for five minutes even if asked to
+    // revalidate. It can omit a version already served by the URL that present() checks.
+    const code = output.error?.code;
+    if (!['ETARGET', 'E404'].includes(code) || attempt === 60) {
+      console.error(`${result.stderr}${result.stdout}`);
+      throw new Error(`npm audit signatures failed: ${code ?? `exit status ${result.status}`}`);
+    }
+    if (attempt % 6 === 0) console.error(`Waiting for npm signatures: ${code}`);
+    await sleep(10_000);
+  }
+}
+
+async function audit(published) {
   if (!published.length || mode === 'legacy') return;
   // Give npm the exact dependency graph without installing foreign-platform binaries.
   const cwd = mkdtempSync(join(tmpdir(), 'orgwide-audit-'));
@@ -143,9 +163,7 @@ function audit(published) {
       writeFileSync(join(dir, 'package.json'), JSON.stringify({ name, version }));
     }
     writeFileSync(join(cwd, 'package.json'), JSON.stringify({ dependencies }));
-    const { verified } = JSON.parse(execFileSync(npm, [
-      'audit', 'signatures', '--json', '--include-attestations', '--prefer-online', `--registry=${registry}`,
-    ], { cwd }));
+    const verified = await auditSignatures(cwd);
     assert(Array.isArray(verified), 'npm 11.12 or later is required to verify provenance');
     for (const pkg of published) verifyProvenance(pkg, verified);
   } finally {
@@ -197,7 +215,7 @@ async function main() {
     if (await present(pkg)) published.push(pkg);
     else missing.push(pkg);
   }
-  audit(published);
+  await audit(published);
   if (mode !== 'publish') {
     for (const { name } of missing) console.error(`Missing: ${name}@${version}`);
     if (missing.length) process.exitCode = mode === 'check' ? 2 : 1;
@@ -210,7 +228,7 @@ async function main() {
     if (result.error) throw result.error;
     // A concurrent publish or lost response is safe only if the registry agrees.
     assert(await present(pkg, result.status === 0), `npm publish failed: ${pkg.name}@${version}`);
-    audit([pkg]);
+    await audit([pkg]);
   }
 }
 
