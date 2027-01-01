@@ -78,8 +78,6 @@ ignored files. It requires Git 2.45 or later and clean checkouts at the
 remote branch tips. Review and test the signed-off commits before pushing.
 
 See [orgwide(1)](man/man1/orgwide.1) for configuration and command details.
-The [Landstrip example](examples/landstrip/README.md) shows how a project
-uses its own peer list and release rules.
 
 ## License
 

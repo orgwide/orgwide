@@ -23,14 +23,13 @@ all: ## Build Orgwide
 check: ## Check formatting, packaging scripts and documentation
 	$(CARGO) fmt --all --check
 	$(SHELLCHECK) -x scripts/*.sh scripts/host/*/*.sh
-	cd examples/landstrip/scripts && $(SHELLCHECK) -x integration.sh check-release.sh version.sh integrity.sh
 	$(NODE) --check scripts/npm.mjs
 	$(NODE) --check scripts/libraries.mjs
 	$(NODE) --check scripts/publish-npm.mjs
 	$(NODE) --check npm/bin/orgwide.js
 	$(MANDOC) -T lint man/man1/orgwide.1
 	@awk 'length > 80 { print FILENAME ":" FNR ": over 80 columns"; bad = 1 } \
-		END { exit bad }' README.md docs/build.md examples/landstrip/README.md
+		END { exit bad }' README.md docs/build.md
 
 clippy: ## Lint all Rust targets
 	$(CARGO) clippy --locked --all-targets -- -D warnings
