@@ -6,9 +6,8 @@ orgwide \- manage a group of Git repositories
 .SH SYNOPSIS
 .B orgwide
 .RB [ \-C " \fIdirectory\fR]"
-.RB [ \-\-config " \fIfile\fR]"
 .RB [ \-\-gh\-auth ]
-.I command
+.I file command
 .RI [ version ]
 .br
 .B orgwide
@@ -23,12 +22,6 @@ It does not search parent directories or the installation directory.
 Change to
 .I directory
 before resolving configuration and checkout paths.
-.TP
-.BI "\-\-config " file
-Read
-.I file
-instead of
-.IR orgwide.kdl .
 .TP
 .B \-\-gh\-auth
 Use
@@ -149,8 +142,8 @@ Automerge stops on unexpected errors.
 Completed changes remain in place.
 .SH EXAMPLES
 .EX
-orgwide \-C ~/work \-\-config project/orgwide.kdl status
-orgwide \-\-gh\-auth prs
+orgwide \-C ~/work project/orgwide.kdl status
+orgwide \-\-gh\-auth project/orgwide.kdl prs
 .EE
 .SH SEE ALSO
 .BR git (1),

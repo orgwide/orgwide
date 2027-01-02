@@ -36,17 +36,17 @@ peer "orgwide" {
 Run these commands in the same directory:
 
 ```sh
-orgwide status
-orgwide init
-orgwide verify
+orgwide orgwide.kdl status
+orgwide orgwide.kdl init
+orgwide orgwide.kdl verify
 ```
 
 In an empty workspace, `status` reports `orgwide: missing`. `init` clones
 the `main` branch into `orgwide/`. `verify` checks the remote URLs, branch,
 upstream and working tree without contacting the remote.
 
-Run `orgwide pull` to fast-forward the configured branches. Orgwide does
-not merge divergent branches or stash local changes.
+Run `orgwide orgwide.kdl pull` to fast-forward configured branches.
+Orgwide does not merge divergent branches or stash local changes.
 
 Use only trusted configuration files and repositories. Each URL can also
 be an absolute local path. Existing checkouts must have a single matching
@@ -56,12 +56,12 @@ If a project tracks its own peer list, specify the file relative to the
 workspace:
 
 ```sh
-orgwide -C ~/work --config project/orgwide.kdl status
+orgwide -C ~/work project/orgwide.kdl status
 ```
 
 To migrate from `peers.config`, replace each `[peer "name"]` section with a
 `peer "name" { ... }` block as above. Remove the equals signs and quote the
-URL and branch. Orgwide reads only KDL, including with `--config`.
+URL and branch. Always pass the KDL file before the command.
 
 ## Publish a signed release
 
@@ -76,8 +76,8 @@ release {
 }
 ```
 
-Run `orgwide publish 1.2.3` after pushing the signed tag and branch for each
-listed peer. Each checkout must be clean at the tagged commit. Orgwide
+Run `orgwide orgwide.kdl publish 1.2.3` after pushing each signed tag and
+branch. Each checkout must be clean at the tagged commit. Orgwide
 checks the signatures and remote refs, runs `make publish-check VERSION=1.2.3`
 in both checkouts, then runs `make publish VERSION=1.2.3` in the same order.
 Each project owns its checks, artifacts and publication credentials.
@@ -92,9 +92,9 @@ Use GitHub.com SSH or HTTPS URLs. Public queries work anonymously.
 For authentication, set `GH_TOKEN` or `GITHUB_TOKEN`, or use the GitHub CLI:
 
 ```sh
-orgwide --gh-auth issues
-orgwide --gh-auth prs
-orgwide --gh-auth automerge
+orgwide --gh-auth orgwide.kdl issues
+orgwide --gh-auth orgwide.kdl prs
+orgwide --gh-auth orgwide.kdl automerge
 ```
 
 Orgwide sorts listings by category, repository and number. If a query

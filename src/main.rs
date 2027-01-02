@@ -18,7 +18,8 @@ use github::Query;
 use std::{env, process::ExitCode};
 
 fn run() -> Result<ExitCode> {
-    let (cli, command) = cli::parse();
+    let cli = cli::parse();
+    let command = cli.command;
     env::set_current_dir(&cli.directory).with_context(|| cli.directory.display().to_string())?;
     let config::Workspace { peers, publish } = config::load(&cli.config)?;
     match command {

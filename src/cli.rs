@@ -10,8 +10,8 @@ pub struct Cli {
     /// directory containing peer checkouts (default: current directory)
     #[argh(option, short = 'C', default = "PathBuf::from(\".\")")]
     pub directory: PathBuf,
-    /// workspace file relative to the checkout directory (default: orgwide.kdl)
-    #[argh(option, default = "PathBuf::from(\"orgwide.kdl\")")]
+    /// KDL workspace file relative to the checkout directory
+    #[argh(positional)]
     pub config: PathBuf,
     /// use gh auth token for GitHub requests
     #[argh(switch)]
@@ -20,7 +20,7 @@ pub struct Cli {
     #[argh(switch)]
     version: bool,
     #[argh(subcommand)]
-    command: Option<Command>,
+    pub command: Command,
 }
 
 #[derive(FromArgs)]
@@ -91,7 +91,7 @@ fn usage(message: &str) -> ! {
     process::exit(2)
 }
 
-pub fn parse() -> (Cli, Command) {
+pub fn parse() -> Cli {
     let args: Vec<_> = env::args_os()
         .skip(1)
         .map(|s| {
@@ -100,7 +100,11 @@ pub fn parse() -> (Cli, Command) {
         })
         .collect();
     let args: Vec<_> = args.iter().map(String::as_str).collect();
-    let mut cli = Cli::from_args(&["orgwide"], &args).unwrap_or_else(|exit| {
+    if args == ["--version"] {
+        println!("orgwide {}", env!("CARGO_PKG_VERSION"));
+        process::exit(0);
+    }
+    let cli = Cli::from_args(&["orgwide"], &args).unwrap_or_else(|exit| {
         if exit.status.is_err() {
             usage(&exit.output);
         }
@@ -108,23 +112,15 @@ pub fn parse() -> (Cli, Command) {
         process::exit(0)
     });
     if cli.version {
-        if args.len() != 1 {
-            usage("--version takes no other arguments");
-        }
-        println!("orgwide {}", env!("CARGO_PKG_VERSION"));
-        process::exit(0);
+        usage("--version takes no other arguments");
     }
-    let command = cli
-        .command
-        .take()
-        .unwrap_or_else(|| usage("missing command"));
     if cli.gh_auth
         && !matches!(
-            command,
+            cli.command,
             Command::Issues(_) | Command::Prs(_) | Command::Automerge(_)
         )
     {
         usage("--gh-auth requires issues, prs or automerge");
     }
-    (cli, command)
+    cli
 }
