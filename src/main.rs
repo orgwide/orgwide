@@ -19,9 +19,10 @@ use std::{env, process::ExitCode};
 
 fn run() -> Result<ExitCode> {
     let cli = cli::parse();
-    let command = cli.command;
     env::set_current_dir(&cli.directory).with_context(|| cli.directory.display().to_string())?;
-    let config::Workspace { peers, publish } = config::load(&cli.config)?;
+    let workspace = config::load(&cli.config)?;
+    let peers = &workspace.peers;
+    let command = cli.command;
     match command {
         Command::Issues(_) | Command::Prs(_) => {
             let query = if matches!(command, Command::Issues(_)) {
@@ -29,13 +30,20 @@ fn run() -> Result<ExitCode> {
             } else {
                 Query::Prs
             };
-            github::print(query, &github::query(&peers, query, cli.gh_auth)?)
+            github::print(query, &github::query(peers, query, cli.gh_auth)?)
         }
-        Command::Automerge(_) => automerge::run(&peers, cli.gh_auth),
-        Command::Publish(args) => publish::run(&peers, &publish, &args.version),
+        Command::Automerge(_) => automerge::run(peers, cli.gh_auth),
+        Command::Release(args) => workspace.coordinate(&cli.config, "release", &args.version),
+        Command::Push(cli::Push {
+            version: Some(version),
+        }) => workspace.coordinate(&cli.config, "push", &version),
+        Command::Publish(args) if workspace.coordinator.is_some() => {
+            workspace.coordinate(&cli.config, "publish", &args.version)
+        }
+        Command::Publish(args) => publish::run(peers, &workspace.publish, &args.version),
         _ => {
             let mut status = ExitCode::SUCCESS;
-            for peer in &peers {
+            for peer in peers {
                 if let Err(err) = peer.run(&command) {
                     eprintln!("orgwide: {}: {err:#}", peer.name);
                     status = ExitCode::FAILURE;

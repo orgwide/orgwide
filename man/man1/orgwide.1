@@ -54,6 +54,12 @@ without contacting a remote.
 Fetch each configured branch and fast-forward the local branch.
 Do not merge divergent histories or stash local changes.
 .TP
+.BI "release " X.Y.Z
+Run the configured coordinator's release target to prepare a signed release.
+.TP
+.BI "push " X.Y.Z
+Run the coordinator's push target to push branches and signed tags together.
+.TP
 .B push
 Push only the configured branches, without force or tags.
 Refuse a prepared release in
@@ -61,6 +67,8 @@ Refuse a prepared release in
 if its tag is missing from the remote or differs from the local tag.
 .TP
 .BI "publish " X.Y.Z
+With a coordinator, run its publish target.
+Otherwise, perform the following steps.
 Verify each listed peer's signed tag, matching remote tag and inclusion
 in the configured branch on origin.
 The local branch must be at the tagged commit.
@@ -114,10 +122,24 @@ An optional
 block lists one or more
 .BI "publish " "peer"
 nodes in execution order.
-Each name must match a declared peer exactly and appear at most once.
-Only the
-.B publish
-command runs the Makefile targets.
+List each publisher at most once.
+An optional
+.BI "coordinator " "peer"
+node in this block selects a peer to handle all three versioned commands.
+All names must match declared peers.
+Orgwide verifies all checkouts and runs the matching target in the
+coordinator's tracked
+.I release/Makefile
+with
+.BI VERSION= X.Y.Z .
+The coordinator receives the checkout directory in
+.BR WORKSPACE ,
+the executable and configuration paths in
+.B ORGWIDE
+and
+.BR ORGWIDE_CONFIG ,
+and the space-separated publisher names in order in
+.BR ORGWIDE_PUBLISHERS .
 Use only trusted configuration files and repositories.
 .PP
 Existing checkouts must be independent clones with one matching origin URL.

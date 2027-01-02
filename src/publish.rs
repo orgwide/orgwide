@@ -2,12 +2,12 @@
 // Copyright (c) 2027 Orgwide Contributors
 
 use crate::{
-    config::Peer,
+    config::{Peer, Workspace},
     git::{command, release_version},
     host,
 };
 use anyhow::{Context, Result, ensure};
-use std::{fs, path::Path};
+use std::{env, fs, path::Path, process::Command};
 
 fn verify(peer: &Peer, version: &str) -> Result<String> {
     peer.verify()?;
@@ -40,21 +40,65 @@ fn verify(peer: &Peer, version: &str) -> Result<String> {
                 peer.branch
             )
         })?;
-    peer.read(&["ls-files", "--error-unmatch", "--", "Makefile"])?;
-    let meta = fs::symlink_metadata(Path::new(&peer.name).join("Makefile"))?;
-    ensure!(
-        meta.is_file() && !host::is_link(&meta),
-        "expected a regular Makefile"
-    );
+    check_makefile(peer, "Makefile")?;
     Ok(object)
 }
 
-fn make(peer: &Peer, target: &str, version: &str) -> Result<()> {
-    let status = command("make", &peer.name)
-        .env_remove("MAKEFLAGS")
-        .env_remove("GNUMAKEFLAGS")
-        .env_remove("MAKEFILES")
-        .env_remove("MFLAGS")
+fn check_makefile(peer: &Peer, path: &str) -> Result<()> {
+    peer.read(&["ls-files", "--error-unmatch", "--", path])?;
+    let meta = fs::symlink_metadata(Path::new(&peer.name).join(path))?;
+    ensure!(
+        meta.is_file() && !host::is_link(&meta),
+        "expected a regular {path}"
+    );
+    Ok(())
+}
+
+fn make_command(peer: &Peer) -> Command {
+    let mut make = command("make", &peer.name);
+    for name in ["MAKEFLAGS", "GNUMAKEFLAGS", "MAKEFILES", "MFLAGS"] {
+        make.env_remove(name);
+    }
+    make
+}
+
+impl Workspace {
+    pub fn coordinate(&self, config: &Path, target: &str, version: &str) -> Result<()> {
+        ensure!(release_version(version), "expected version X.Y.Z");
+        let index = self
+            .coordinator
+            .context("no release coordinator configured")?;
+        for peer in &self.peers {
+            peer.verify()
+                .and_then(|()| peer.verify_push_url())
+                .with_context(|| peer.name.clone())?;
+        }
+        let peer = &self.peers[index];
+        let dir = Path::new(&peer.name).join("release");
+        let meta = fs::symlink_metadata(&dir)?;
+        ensure!(
+            meta.is_dir() && !host::is_link(&meta),
+            "expected a regular release directory"
+        );
+        check_makefile(peer, "release/Makefile")?;
+        let publishers = self
+            .publish
+            .iter()
+            .map(|&i| self.peers[i].name.as_str())
+            .collect::<Vec<_>>();
+        let root = env::current_dir()?;
+        let mut make = make_command(peer);
+        make.current_dir(dir)
+            .env("WORKSPACE", &root)
+            .env("ORGWIDE", env::current_exe()?)
+            .env("ORGWIDE_CONFIG", root.join(config))
+            .env("ORGWIDE_PUBLISHERS", publishers.join(" "));
+        run_make(make, target, version).with_context(|| peer.name.clone())
+    }
+}
+
+fn run_make(mut make: Command, target: &str, version: &str) -> Result<()> {
+    let status = make
         .args(["-f", "Makefile", target, &format!("VERSION={version}")])
         .status()
         .context("cannot run make")?;
@@ -72,7 +116,8 @@ pub fn run(peers: &[Peer], order: &[usize], version: &str) -> Result<()> {
         releases.push((peer, object));
     }
     for (peer, _) in &releases {
-        make(peer, "publish-check", version).with_context(|| peer.name.clone())?;
+        run_make(make_command(peer), "publish-check", version)
+            .with_context(|| peer.name.clone())?;
     }
     for (peer, object) in releases {
         ensure!(
@@ -80,7 +125,7 @@ pub fn run(peers: &[Peer], order: &[usize], version: &str) -> Result<()> {
             "{}: tag changed during publication",
             peer.name
         );
-        make(peer, "publish", version).with_context(|| peer.name.clone())?;
+        run_make(make_command(peer), "publish", version).with_context(|| peer.name.clone())?;
     }
     Ok(())
 }

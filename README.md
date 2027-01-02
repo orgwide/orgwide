@@ -63,7 +63,35 @@ To migrate from `peers.config`, replace each `[peer "name"]` section with a
 `peer "name" { ... }` block as above. Remove the equals signs and quote the
 URL and branch. Always pass the KDL file before the command.
 
-## Publish a signed release
+## Coordinate a release
+
+If a peer owns the workspace release process, name it as the coordinator.
+For example, to run the targets in `library/release/Makefile`:
+
+```kdl
+release {
+    coordinator "library"
+    publish "library"
+    publish "app"
+}
+```
+
+Run each step separately from the directory containing the checkouts:
+
+```sh
+orgwide library/orgwide.kdl verify
+orgwide library/orgwide.kdl release 1.2.3
+orgwide library/orgwide.kdl push 1.2.3
+orgwide library/orgwide.kdl publish 1.2.3
+```
+
+Orgwide checks every checkout before running the matching target with
+`VERSION=1.2.3`. The coordinator prepares and signs the release, pushes
+branches with their tags, and publishes in the configured order. Review
+the local release before pushing. Without a version, `push` sends only
+branches and refuses to split a prepared release from its tag.
+
+## Publish without a coordinator
 
 If your peers provide `publish-check` and `publish` Makefile targets, add a
 `release` block to the workspace file. List only the peers to publish, in

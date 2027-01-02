@@ -15,6 +15,7 @@ pub struct Peer {
 pub struct Workspace {
     pub peers: Vec<Peer>,
     pub publish: Vec<usize>,
+    pub coordinator: Option<usize>,
 }
 
 pub fn load(path: &Path) -> Result<Workspace> {
@@ -99,21 +100,44 @@ impl Parser<'_> {
         ensure!(!peers.is_empty(), "{}: no peers", self.position(0));
 
         let mut publish = Vec::new();
-        for node in release.unwrap_or_default() {
+        let mut coordinator = None;
+        let fields = release.unwrap_or_default();
+        for node in fields {
             self.within(node, || {
                 let field = node.name().value();
-                ensure!(field == "publish", "unknown release field {field:?}");
+                ensure!(
+                    matches!(field, "publish" | "coordinator"),
+                    "unknown release field {field:?}"
+                );
                 let name = field_value(node)?;
                 let index = peers
                     .iter()
                     .position(|peer| peer.name == name)
                     .with_context(|| format!("undefined peer {name:?}"))?;
-                ensure!(!publish.contains(&index), "duplicate publish {name:?}");
-                publish.push(index);
+                if field == "coordinator" {
+                    ensure!(
+                        coordinator.replace(index).is_none(),
+                        "duplicate coordinator"
+                    );
+                } else {
+                    ensure!(!publish.contains(&index), "duplicate publish {name:?}");
+                    publish.push(index);
+                }
                 Ok(())
             })?;
         }
-        Ok(Workspace { peers, publish })
+        if let Some(first) = fields.first() {
+            ensure!(
+                !publish.is_empty(),
+                "{}: coordinator requires publishers",
+                self.position(first.span().offset())
+            );
+        }
+        Ok(Workspace {
+            peers,
+            publish,
+            coordinator,
+        })
     }
 
     fn peer(&self, node: &KdlNode, peers: &[Peer]) -> Result<Peer> {

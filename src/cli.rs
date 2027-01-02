@@ -30,6 +30,7 @@ pub enum Command {
     Status(Status),
     Verify(Verify),
     Pull(Pull),
+    Release(Release),
     Push(Push),
     Publish(Publish),
     Issues(Issues),
@@ -57,10 +58,23 @@ pub struct Verify {}
 #[argh(subcommand, name = "pull")]
 pub struct Pull {}
 
-/// Push configured branches without tags.
+/// Prepare and sign a local release.
+#[derive(FromArgs)]
+#[argh(subcommand, name = "release")]
+pub struct Release {
+    /// release version (X.Y.Z)
+    #[argh(positional)]
+    pub version: String,
+}
+
+/// Push branches, or push a signed release with its tags.
 #[derive(FromArgs)]
 #[argh(subcommand, name = "push")]
-pub struct Push {}
+pub struct Push {
+    /// signed release to push (X.Y.Z)
+    #[argh(positional)]
+    pub version: Option<String>,
+}
 
 /// Publish a signed release in the configured order.
 #[derive(FromArgs)]
